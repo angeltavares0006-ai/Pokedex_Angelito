@@ -242,15 +242,15 @@ async mounted(){
   const speciesList=await fetch("https://pokeapi.co/api/v2/pokemon-species?limit=1025").then(r=>r.json());
 
   for(let i=0;i<speciesList.results.length;i++){
-    const [poke,species]=await Promise.all([
-      fetch(`https://pokeapi.co/api/v2/pokemon/${i+1}`).then(r=>r.json()),
-      fetch(speciesList.results[i].url).then(r=>r.json())
-    ]);
+    const poke=await fetch(`https://pokeapi.co/api/v2/pokemon/${i+1}`).then(r=>r.json());
+    const species=await fetch(speciesList.results[i].url).then(r=>r.json());
 
     this.all.push({
-      uid:crypto.randomUUID(),
+      uid:Date.now()+Math.random(),
       id:poke.id,
-      baseId:species.evolves_from_species?species.evolves_from_species.url.split('/').slice(-2)[0]*1:poke.id,
+      baseId:species.evolves_from_species
+        ? Number(species.evolves_from_species.url.split('/').slice(-2)[0])
+        : poke.id,
       name:poke.name,
       sprite:poke.sprites.front_default,
       types:poke.types.map(t=>t.type.name),
@@ -267,7 +267,7 @@ methods:{
 addPokemon(){
   if(!this.newPokemon.trim())return;
   this.all.unshift({
-    uid:crypto.randomUUID(),
+    uid:Date.now()+Math.random(),
     id:0,
     baseId:0,
     name:this.newPokemon.toLowerCase(),
