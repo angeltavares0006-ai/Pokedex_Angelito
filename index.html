@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Pokédex</title>
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
 <style>
 :root{
@@ -25,7 +25,9 @@ body{
 header{text-align:center;padding:20px}
 header h1{color:var(--purple);margin:0}
 
-.controls,.search-box,.add-box{
+.search-box,
+.controls,
+.type-box{
   display:flex;
   justify-content:center;
   gap:8px;
@@ -50,236 +52,136 @@ button{
   cursor:pointer;
 }
 
-button.active,button:hover{
+button.active,
+button:hover{
   background:var(--purple);
   color:white;
 }
 
-/* TIPOS */
-.type-panel{max-width:900px;margin:0 auto;padding:10px}
-.type-header{
-  background:var(--card);
-  border:1px solid var(--border);
-  border-radius:10px;
-  padding:10px;
-  cursor:pointer;
-  display:flex;
-  justify-content:space-between;
-}
-.type-box{
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-  justify-content:center;
-  padding-top:10px;
-}
-.type-btn{
-  padding:6px 14px;
+.filter-btn{
+  padding:6px 12px;
   border-radius:999px;
-  background:var(--card);
   border:1px solid var(--border);
   cursor:pointer;
 }
-.type-btn.active{background:var(--purple);color:white}
 
-/* GRID */
+.type-list{
+  display:none;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+}
+
+.type-list.active{display:flex}
+
+.type-active{
+  background:var(--purple);
+  color:white;
+}
+
 .grid{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
   gap:16px;
   padding:20px;
 }
+
 .card{
   background:var(--card);
   border:1px solid var(--border);
   border-radius:14px;
   padding:12px;
   text-align:center;
+  cursor:pointer;
+  transition:.2s;
 }
-.card img.pokemon{width:96px;height:96px}
-.type-icons{display:flex;justify-content:center;gap:6px}
-.type-icons img{width:22px}
+
+.card:hover{transform:scale(1.05)}
+
+.card img{
+  width:96px;
+  height:96px;
+}
+
+#loader{
+  text-align:center;
+  padding:40px;
+}
+
+#modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.6);
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+
+#modal.active{display:flex}
+
+.modal-content{
+  background:var(--card);
+  border-radius:16px;
+  padding:20px;
+  max-width:420px;
+  width:90%;
+}
+
 .badge{
-  font-size:11px;
+  display:inline-block;
   padding:4px 8px;
+  margin:2px;
+  font-size:12px;
   border-radius:999px;
-  background:rgba(139,92,246,.15);
+  background:rgba(139,92,246,.2);
 }
 </style>
 </head>
 
 <body>
-<div id="app">
 
 <header>
   <h1>Pokédex</h1>
-  <p>{{ filteredPokemons.length }} Pokémon</p>
+  <p id="count">Cargando...</p>
 </header>
 
 <div class="search-box">
-  <input v-model="search" placeholder="Buscar Pokémon">
+  <input id="search" placeholder="Buscar Pokémon">
 </div>
 
-<div class="add-box">
-  <input v-model="newPokemon" placeholder="Nuevo Pokémon">
-  <button @click="addPokemon">Agregar</button>
-</div>
-
-<!-- TIPOS -->
-<div class="type-panel">
-  <div class="type-header" @click="showTypes=!showTypes">
-    <strong>Tipos</strong>
-    <span>{{ showTypes?'▲':'▼' }}</span>
-  </div>
-
-  <div v-if="showTypes" class="type-box">
-    <div class="type-btn" :class="{active:selectedType===''}" @click="selectedType=''">Todos</div>
-    <div class="type-btn" v-for="t in types" :key="t" :class="{active:selectedType===t}" @click="selectedType=t">
-      {{ t }}
-    </div>
-  </div>
-</div>
-
-<!-- FILTROS -->
 <div class="controls">
-  <button v-for="f in filters" :key="f.key" :class="{active:filter===f.key}" @click="filter=f.key">
-    {{ f.label }}
-  </button>
+  <button class="filter-btn active" data-filter="all">Todos</button>
+  <button class="filter-btn" data-filter="legendary">Legendarios</button>
+  <button class="filter-btn" data-filter="pseudo">Pseudolegendarios</button>
+  <button class="filter-btn" data-filter="baby">Bebés</button>
+  <button class="filter-btn" data-filter="starter">Starters</button>
+  <button class="filter-btn" data-filter="mega">Megas</button>
+  <button class="filter-btn" data-filter="regional">Formas Regionales</button>
+  <button class="filter-btn" data-filter="gmax">Gigamax</button>
+  <button class="filter-btn" data-filter="paradox">Pasado / Futuro</button>
 </div>
 
-<div class="grid">
-  <div class="card" v-for="p in filteredPokemons" :key="p.uid">
-    <img class="pokemon" :src="p.sprite">
-    <h4>{{ p.name }}</h4>
+<div class="controls">
+  <button id="toggleTypes">Tipos</button>
+</div>
 
-    <div class="type-icons">
-      <img v-for="t in p.types" :key="t" :src="typeIcons[t]">
-    </div>
+<div id="typeList" class="type-list"></div>
 
-    <span class="badge" v-if="p.tag">{{ p.tag }}</span>
+<div id="loader">Cargando Pokédex…</div>
+<div id="grid" class="grid"></div>
+
+<div id="modal">
+  <div class="modal-content">
+    <img id="modal-img" width="160"><br>
+    <h2 id="modal-name"></h2>
+    <div id="stats"></div>
+    <h4>Habilidades</h4>
+    <div id="abilities"></div>
+    <h4>Movimientos</h4>
+    <div id="moves"></div>
   </div>
 </div>
 
-</div>
-
-<script>
-const { createApp } = Vue;
-
-createApp({
-data(){
-  return{
-    all:[],
-    search:'',
-    filter:'all',
-    selectedType:'',
-    showTypes:false,
-    newPokemon:'',
-    filters:[
-      {key:'all',label:'Todos'},
-      {key:'legendary',label:'Legendarios'},
-      {key:'pseudo',label:'Pseudo'},
-      {key:'baby',label:'Bebés'},
-      {key:'starter',label:'Starters + Evo'},
-      {key:'bird',label:'Aves'},
-      {key:'regional',label:'Regionales'}
-    ],
-
-    pseudo:[149,248,373,376,445,635,706,715,784,812,815,818],
-    starters:[1,4,7,152,155,158,252,255,258,387,390,393],
-    birds:[16,21,83,84,142],
-
-    typeIcons:{
-      normal:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/1.png',
-      fighting:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/2.png',
-      flying:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/3.png',
-      poison:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/4.png',
-      ground:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/5.png',
-      rock:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/6.png',
-      bug:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/7.png',
-      ghost:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/8.png',
-      steel:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/9.png',
-      fire:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/10.png',
-      water:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/11.png',
-      grass:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/12.png',
-      electric:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/13.png',
-      psychic:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/14.png',
-      ice:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/15.png',
-      dragon:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/16.png',
-      dark:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/17.png',
-      fairy:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/sword-shield/18.png'
-    }
-  }
-},
-
-computed:{
-types(){
-  const set=new Set();
-  this.all.forEach(p=>p.types.forEach(t=>set.add(t)));
-  return [...set];
-},
-filteredPokemons(){
-  return this.all.filter(p=>{
-    if(!p.name.includes(this.search.toLowerCase()))return false;
-    if(this.selectedType && !p.types.includes(this.selectedType))return false;
-
-    switch(this.filter){
-      case 'legendary': return p.legendary;
-      case 'baby': return p.baby;
-      case 'pseudo': return this.pseudo.includes(p.id);
-      case 'starter': return this.starters.includes(p.baseId);
-      case 'bird': return this.birds.includes(p.baseId);
-      case 'regional': return p.regional;
-      default: return true;
-    }
-  });
-}
-},
-
-async mounted(){
-  const cache=localStorage.getItem("pokedexFinal");
-  if(cache){ this.all=JSON.parse(cache); return; }
-
-  const speciesList=await fetch("https://pokeapi.co/api/v2/pokemon-species?limit=1025").then(r=>r.json());
-
-  for(let i=0;i<speciesList.results.length;i++){
-    const poke=await fetch(`https://pokeapi.co/api/v2/pokemon/${i+1}`).then(r=>r.json());
-    const species=await fetch(speciesList.results[i].url).then(r=>r.json());
-
-    this.all.push({
-      uid:Date.now()+Math.random(),
-      id:poke.id,
-      baseId:species.evolves_from_species
-        ? Number(species.evolves_from_species.url.split('/').slice(-2)[0])
-        : poke.id,
-      name:poke.name,
-      sprite:poke.sprites.front_default,
-      types:poke.types.map(t=>t.type.name),
-      legendary:species.is_legendary,
-      baby:species.is_baby,
-      regional:species.varieties.length>1
-    });
-  }
-
-  localStorage.setItem("pokedexFinal",JSON.stringify(this.all));
-},
-
-methods:{
-addPokemon(){
-  if(!this.newPokemon.trim())return;
-  this.all.unshift({
-    uid:Date.now()+Math.random(),
-    id:0,
-    baseId:0,
-    name:this.newPokemon.toLowerCase(),
-    sprite:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/0.png',
-    types:['normal'],
-    tag:'Custom'
-  });
-  this.newPokemon='';
-}
-}
-}).mount("#app");
-</script>
-
+<script src="app.js"></script>
 </body>
 </html>
